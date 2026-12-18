@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alaav</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  body { margin:0; font-family:system-ui,sans-serif; background:#111; color:#fff; text-align:center; }
+  #bar { display:flex; justify-content:space-between; padding:10px 14px; }
+  button { font-size:18px; padding:8px 14px; border-radius:8px; border:0; }
+  #reader { width:100%; max-width:480px; margin:0 auto; }
+  #result { margin:16px auto; max-width:480px; padding:28px 12px; border-radius:16px;
+            font-size:42px; font-weight:800; background:#333; }
+  #result.green { background:#1b8a3a; }
+  #result.red { background:#c62828; }
+  #sub { font-size:22px; font-weight:400; margin-top:8px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>Alaav</strong>
+  <button id="lang">हिंदी</button>
+</div>
+<div id="reader"></div>
+<div id="result"><span id="main"></span><div id="sub"></div></div>
+
+<script>
+const T = {
+  en: { ready:"Scan a band", green:"GIVE 1", red:"ALREADY CLAIMED", invalid:"UNKNOWN BAND", at:"Claimed at" },
+  hi: { ready:"बैंड स्कैन करें", green:"1 दें", red:"पहले ही ले चुके हैं", invalid:"अज्ञात बैंड", at:"समय" }
+};
+let lang = "en";
+const $ = id => document.getElementById(id);
+
+// TEMPORARY fake backend: remembers claimed tokens in this browser only
+async function claim(tokenId) {
+  const claimed = JSON.parse(localStorage.getItem("claimed") || "{}");
+  if (claimed[tokenId]) return { result:"red", claimedAt: claimed[tokenId] };
+  claimed[tokenId] = new Date().toLocaleTimeString();
+  localStorage.setItem("claimed", JSON.stringify(claimed));
+  return { result:"green" };
+}
+
+function show(res) {
+  const r = $("result");
+  r.className = res.result;
+  $("main").textContent = T[lang][res.result];
+  $("sub").textContent = res.claimedAt ? `${T[lang].at}: ${res.claimedAt}` : "";
+}
+function reset() {
+  $("result").className = "";
+  $("main").textContent = T[lang].ready;
+  $("sub").textContent = "";
+}
+
+let busy = false;
+async function onScan(text) {
+  if (busy) return;
+  busy = true;
+  show(await claim(text));
+  if (navigator.vibrate) navigator.vibrate(150);
+  setTimeout(() => { reset(); busy = false; }, 2500);
+}
+
+$("lang").onclick = () => {
+  lang = lang === "en" ? "hi" : "en";
+  $("lang").textContent = lang === "en" ? "हिंदी" : "English";
+  reset();
+};
+
+new Html5Qrcode("reader").start(
+  { facingMode: "environment" },
+  { fps: 10, qrbox: 250 },
+  onScan
+);
+reset();
+</script>
+</body>
+</html>
