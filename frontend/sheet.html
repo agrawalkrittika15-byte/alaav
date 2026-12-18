@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alaav - Band sheet</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body { font-family:system-ui,sans-serif; margin:16px; }
+  #controls { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin-bottom:16px; }
+  label { display:flex; flex-direction:column; font-size:14px; }
+  input { font-size:16px; padding:6px; }
+  button { font-size:16px; padding:8px 14px; cursor:pointer; }
+  #grid { display:grid; grid-template-columns:repeat(4,1fr); gap:0; }
+  .band { border:1px dashed #888; padding:8px; text-align:center; break-inside:avoid; }
+  .band .qr { display:flex; justify-content:center; }
+  .band small { display:block; font-size:10px; margin-top:4px; font-family:monospace; }
+  .band b { font-size:12px; }
+  @media print { #controls { display:none; } body { margin:0; } }
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Event ID <input id="event" value="winter-pilot"></label>
+  <label>How many bands <input id="count" type="number" value="30" min="1" max="500"></label>
+  <button id="gen">Generate</button>
+  <button id="print">Print</button>
+  <button id="csv">Download CSV</button>
+</div>
+<div id="grid"></div>
+
+<script>
+let tokens = [];
+
+function randomId() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return "tok-" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function generate() {
+  const n = Math.min(500, Math.max(1, parseInt(document.getElementById("count").value) || 1));
+  tokens = Array.from({ length: n }, randomId);
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  tokens.forEach(id => {
+    const cell = document.createElement("div");
+    cell.className = "band";
+    const qr = document.createElement("div");
+    qr.className = "qr";
+    cell.innerHTML = "<b>ALAAV · आलाव</b>";
+    cell.appendChild(qr);
+    const small = document.createElement("small");
+    small.textContent = id.slice(-6);
+    cell.appendChild(small);
+    grid.appendChild(cell);
+    new QRCode(qr, { text: id, width: 90, height: 90, correctLevel: QRCode.CorrectLevel.M });
+  });
+}
+
+function downloadCsv() {
+  if (!tokens.length) return alert("Generate first");
+  const eventId = document.getElementById("event").value.trim() || "winter-pilot";
+  const rows = ["tokenId,eventId,status", ...tokens.map(t => `${t},${eventId},unclaimed`)];
+  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `tokens-${eventId}.csv`;
+  a.click();
+}
+
+document.getElementById("gen").onclick = generate;
+document.getElementById("print").onclick = () => window.print();
+document.getElementById("csv").onclick = downloadCsv;
+generate();
+</script>
+</body>
+</html>
